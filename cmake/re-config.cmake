@@ -167,7 +167,7 @@ if(UNIX)
     HAVE_SIGNAL
     HAVE_FORK
     )
-  if(NOT IOS)
+  if(NOT IOS AND NOT ${CMAKE_SYSTEM_NAME} MATCHES "Haiku")
     list(APPEND RE_DEFINITIONS HAVE_ROUTE_LIST)
   endif()
 endif()

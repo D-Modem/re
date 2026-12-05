@@ -11,7 +11,7 @@
 #include <net/if.h>
 #include <arpa/inet.h>
 /*#include <net/if_arp.h>*/
-#ifdef __sun
+#if defined(__sun) || defined(__HAIKU__)
 #include <sys/sockio.h>
 #endif
 #include <re_types.h>
@@ -86,7 +86,7 @@ int net_if_list(net_ifaddr_h *ifh, void *arg)
 			continue;
 		}
 
-		err = sa_set_sa(&sa, &ifrr.ifr_ifru.ifru_addr);
+		err = sa_set_sa(&sa, &ifrr.ifr_addr);
 		if (err) {
 			DEBUG_WARNING("if_list: sa_set_sa %m\n", err);
 			break;
