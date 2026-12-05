@@ -87,7 +87,7 @@ int dns_srv_get(char *domain, size_t dsize, struct sa *srvv, uint32_t *n)
 		return 0;
 #endif
 
-#ifdef DARWIN
+#if defined(DARWIN) && !defined(RE_NO_SYSCONF)
 	err = get_darwin_dns(srvv, n);
 	if (!err)
 		return 0;

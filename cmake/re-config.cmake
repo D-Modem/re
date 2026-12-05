@@ -271,7 +271,12 @@ if(USE_OPENSSL)
   list(APPEND RE_LIBS OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+# (Mac OS X 10.0: no SystemConfiguration framework)
+if(CMAKE_OSX_DEPLOYMENT_TARGET AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 10.1)
+  set(RE_NO_SYSCONF ON)
+  list(APPEND RE_DEFINITIONS RE_NO_SYSCONF)
+endif()
+if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin" AND NOT RE_NO_SYSCONF)
   list(APPEND RE_LIBS
     "-framework SystemConfiguration" "-framework CoreFoundation"
   )

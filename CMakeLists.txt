@@ -590,7 +590,11 @@ if(HAVE_RESOLV)
   )
 endif()
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin" AND RE_NO_SYSCONF)
+  list(APPEND SRCS
+    src/net/bsd/brt.c
+  )
+elseif(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
   list(APPEND SRCS
     src/dns/darwin/srv.c
     src/net/bsd/brt.c
