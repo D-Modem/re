@@ -534,6 +534,12 @@ elseif(APPLE)
     src/aes/apple/aes.c
     src/hmac/apple/hmac.c
   )
+elseif(USE_MBEDTLS)
+  list(APPEND SRCS
+    src/aes/mbedtls/aes.c
+    src/hmac/hmac.c
+    src/tls/stub.c
+  )
 else()
   list(APPEND SRCS
     src/aes/stub.c
