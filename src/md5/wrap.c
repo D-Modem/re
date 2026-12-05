@@ -9,7 +9,7 @@
 #include <openssl/md5.h>
 #elif defined (__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
 #include <wincrypt.h>
 #elif defined (USE_MBEDTLS)
@@ -46,7 +46,7 @@ void md5(const uint8_t *d, size_t n, uint8_t *md)
 #elif defined (__APPLE__)
 	CC_MD5(d, (unsigned int)n, md);
 
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 	HCRYPTPROV context;
 	HCRYPTHASH hash;
 	DWORD hash_size = MD5_SIZE;

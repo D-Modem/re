@@ -11,7 +11,7 @@
 #include <openssl/sha.h>
 #elif defined (__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
 #include <wincrypt.h>
 #elif defined (USE_MBEDTLS)
@@ -26,7 +26,7 @@
 #define DEBUG_LEVEL 5
 #include <re_dbg.h>
 
-#if !defined (USE_OPENSSL) && defined (WIN32)
+#if !defined (USE_OPENSSL) && !defined (USE_MBEDTLS) && defined (WIN32)
 static void compute_hash(ALG_ID alg_id, const void *data, size_t data_size,
 			 uint8_t *md, DWORD hash_size)
 {
@@ -58,7 +58,7 @@ void sha1(const uint8_t *d, size_t n, uint8_t *md)
 	(void)SHA1(d, n, md);
 #elif defined (__APPLE__)
 	CC_SHA1(d, (uint32_t)n, md);
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA1, d, n, md, SHA1_DIGEST_SIZE);
 #elif defined (MBEDTLS_MD_C)
 	int err;
@@ -89,7 +89,7 @@ void sha256(const uint8_t *d, size_t n, uint8_t *md)
 	(void)SHA256(d, n, md);
 #elif defined (__APPLE__)
 	CC_SHA256(d, (uint32_t)n, md);
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA_256, d, n, md, SHA256_DIGEST_SIZE);
 #elif defined (MBEDTLS_MD_C)
 	int err;

@@ -11,7 +11,7 @@
 #include <openssl/err.h>
 #elif defined (__APPLE__)
 #include <CommonCrypto/CommonHMAC.h>
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
 #include <wincrypt.h>
 #elif defined (USE_MBEDTLS)
@@ -26,7 +26,7 @@
 #include <re_dbg.h>
 
 
-#if !defined (USE_OPENSSL) && defined (WIN32)
+#if !defined (USE_OPENSSL) && !defined (USE_MBEDTLS) && defined (WIN32)
 static void compute_hash(ALG_ID alg_id, const void* data, size_t dataSize,
 			 uint8_t hashBuf[64], DWORD hashSize,
 			 const void *hmacSecret, size_t hmacSecretSize)
@@ -113,7 +113,7 @@ void hmac_sha1(const uint8_t *k,  /* secret key */
 
 	CCHmac(kCCHmacAlgSHA1, k, lk, d, ld, out);
 
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA1, d, ld,
 		     out, (DWORD)t, k, lk);
 #elif defined (MBEDTLS_MD_C)
@@ -157,7 +157,7 @@ void hmac_sha256(const uint8_t *key, size_t key_len,
 
 	CCHmac(kCCHmacAlgSHA256, key, key_len, data, data_len, out);
 
-#elif defined (WIN32)
+#elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA_256, data, data_len,
 		     out, (DWORD)out_len, key, key_len);
 #elif defined (MBEDTLS_MD_C)

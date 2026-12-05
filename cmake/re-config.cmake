@@ -181,9 +181,13 @@ if(MSVC)
 endif()
 
 if(WIN32)
+  # (RE_WIN32_WINNT: the oldest Windows to run on, default Windows 10)
+  if(NOT RE_WIN32_WINNT)
+    set(RE_WIN32_WINNT 0x0A00)
+  endif()
   list(APPEND RE_DEFINITIONS
     WIN32
-    _WIN32_WINNT=0x0A00
+    _WIN32_WINNT=${RE_WIN32_WINNT}
   )
 
   unset(CMAKE_EXTRA_INCLUDE_FILES)
@@ -274,8 +278,12 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 endif()
 
 if(WIN32)
+  # (qWAVE: Windows Vista and later, src/udp/udp.c)
+  math(EXPR _re_winnt "${RE_WIN32_WINNT}")
+  if(_re_winnt GREATER_EQUAL 1536)
+    list(APPEND RE_LIBS qwave)
+  endif()
   list(APPEND RE_LIBS
-    qwave
     iphlpapi
     wsock32
     ws2_32

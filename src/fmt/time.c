@@ -16,6 +16,8 @@
 
 #include <re_types.h>
 #include <re_fmt.h>
+#include <re_list.h>
+#include <re_tmr.h>
 
 
 static const char *dayv[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -150,11 +152,15 @@ int fmt_timestamp_us(struct re_printf *pf, void *arg)
 	struct timespec tspec;
 	struct tm tm = {0};
 
-#if defined(WIN32) && !defined(__MINGW32__)
-	timespec_get(&tspec, TIME_UTC);
-	int err = localtime_s(&tm, &tspec.tv_sec);
-	if (err)
-		return err;
+#if defined(WIN32)
+	/* (localtime() is per thread in Windows' C libraries) */
+	struct tm *ltm;
+
+	(void)tmr_timespec_get(&tspec, 0);
+	ltm = localtime(&tspec.tv_sec);
+	if (!ltm)
+		return EINVAL;
+	tm = *ltm;
 #else
 	(void)clock_gettime(CLOCK_REALTIME, &tspec);
 	if (!localtime_r(&tspec.tv_sec, &tm))
