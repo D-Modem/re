@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <openssl/evp.h>
 #include <openssl/md5.h>
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 #include <CommonCrypto/CommonDigest.h>
 #elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
@@ -43,7 +43,7 @@ void md5(const uint8_t *d, size_t n, uint8_t *md)
 	EVP_DigestUpdate(ctx, d, n);
 	EVP_DigestFinal_ex(ctx, md, NULL);
 	EVP_MD_CTX_free(ctx);
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 	CC_MD5(d, (unsigned int)n, md);
 
 #elif defined (WIN32) && !defined (USE_MBEDTLS)

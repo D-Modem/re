@@ -9,7 +9,7 @@
 #include <re_mbuf.h>
 #ifdef USE_OPENSSL
 #include <openssl/sha.h>
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 #include <CommonCrypto/CommonDigest.h>
 #elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
@@ -56,7 +56,7 @@ void sha1(const uint8_t *d, size_t n, uint8_t *md)
 {
 #ifdef USE_OPENSSL
 	(void)SHA1(d, n, md);
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 	CC_SHA1(d, (uint32_t)n, md);
 #elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA1, d, n, md, SHA1_DIGEST_SIZE);
@@ -87,7 +87,7 @@ void sha256(const uint8_t *d, size_t n, uint8_t *md)
 {
 #ifdef USE_OPENSSL
 	(void)SHA256(d, n, md);
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 	CC_SHA256(d, (uint32_t)n, md);
 #elif defined (WIN32) && !defined (USE_MBEDTLS)
 	compute_hash(CALG_SHA_256, d, n, md, SHA256_DIGEST_SIZE);

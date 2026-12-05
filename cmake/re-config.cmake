@@ -48,7 +48,7 @@ if(USE_TLS1_3_PHA AND NOT HAVE_LIBRESSL AND NOT USE_MBEDTLS AND OPENSSL_FOUND)
   list(APPEND RE_DEFINITIONS HAVE_TLS1_3_POST_HANDSHAKE_AUTH)
 endif()
 
-check_symbol_exists("arc4random" "stdlib.h" HAVE_ARC4RANDOM)
+check_symbol_exists("arc4random_buf" "stdlib.h" HAVE_ARC4RANDOM)
 if(HAVE_ARC4RANDOM)
   list(APPEND RE_DEFINITIONS HAVE_ARC4RANDOM)
 endif()

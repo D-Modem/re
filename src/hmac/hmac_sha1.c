@@ -9,7 +9,7 @@
 #include <openssl/sha.h>
 #include <openssl/hmac.h>
 #include <openssl/err.h>
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 #include <CommonCrypto/CommonHMAC.h>
 #elif defined (WIN32) && !defined (USE_MBEDTLS)
 #include <windows.h>
@@ -108,7 +108,7 @@ void hmac_sha1(const uint8_t *k,  /* secret key */
 
 	if (!HMAC(EVP_sha1(), k, (int)lk, d, ld, out, NULL))
 		ERR_clear_error();
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 	(void)t;
 
 	CCHmac(kCCHmacAlgSHA1, k, lk, d, ld, out);
@@ -152,7 +152,7 @@ void hmac_sha256(const uint8_t *key, size_t key_len,
 	if (!HMAC(EVP_sha256(), key, (int)key_len, data, data_len, out, NULL))
 		ERR_clear_error();
 
-#elif defined (__APPLE__)
+#elif defined (__APPLE__) && !defined (USE_MBEDTLS)
 	(void)out_len;
 
 	CCHmac(kCCHmacAlgSHA256, key, key_len, data, data_len, out);
