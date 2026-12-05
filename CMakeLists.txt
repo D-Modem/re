@@ -529,7 +529,7 @@ if(USE_OPENSSL)
     src/tls/openssl/sni.c
     src/hmac/openssl/hmac.c
   )
-elseif(APPLE)
+elseif(APPLE AND NOT USE_MBEDTLS)
   list(APPEND SRCS
     src/aes/apple/aes.c
     src/hmac/apple/hmac.c

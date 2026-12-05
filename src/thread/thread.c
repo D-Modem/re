@@ -90,7 +90,9 @@ static int handler(void *p)
 #elif defined(WIN32)
 	/* Not implemented */
 #elif defined(DARWIN)
+#if __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ >= 1060
 	(void)pthread_setname_np(th.name);
+#endif
 #elif defined(HAVE_PTHREAD)
 #if defined(OPENBSD)
 	(void)pthread_set_name_np(*th.thr, th.name);
