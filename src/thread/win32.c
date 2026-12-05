@@ -98,7 +98,8 @@ int thrd_create(thrd_t *thr, thrd_start_t func, void *arg)
 	th->func = func;
 	th->arg	 = arg;
 
-	handle = _beginthreadex(NULL, 0, thrd_handler, th, 0, NULL);
+	unsigned id = 0;
+	handle = _beginthreadex(NULL, 0, thrd_handler, th, 0, &id);
 	if (handle == 0) {
 		if (errno == EAGAIN || errno == EACCES) {
 			err = thrd_nomem;
@@ -109,7 +110,7 @@ int thrd_create(thrd_t *thr, thrd_start_t func, void *arg)
 	}
 
 	thr->hdl = (HANDLE)handle;
-	thr->id	 = GetThreadId((HANDLE)handle);
+	thr->id	 = id;
 out:
 	if (err)
 		mem_deref(th);
@@ -161,6 +162,7 @@ int thrd_join(thrd_t thr, int *res)
 }
 
 
+#if _WIN32_WINNT >= 0x0600
 struct impl_call_once_param {
 	void (*func)(void);
 };
@@ -183,6 +185,21 @@ void call_once(once_flag *flag, void (*func)(void))
 	param.func = func;
 	InitOnceExecuteOnce(flag, call_once_callback, (PVOID)&param, NULL);
 }
+#else
+/* (0: not run, 1: running, 2: done; the others wait for it) */
+void call_once(once_flag *flag, void (*func)(void))
+{
+	if (flag->state == 2)
+		return;
+	if (InterlockedCompareExchange(&flag->state, 1, 0) == 0) {
+		func();
+		InterlockedExchange(&flag->state, 2);
+		return;
+	}
+	while (flag->state != 2)
+		Sleep(0);
+}
+#endif
 
 
 void thrd_exit(int res)
@@ -191,6 +208,22 @@ void thrd_exit(int res)
 }
 
 
+static uint32_t abs2ms(const struct timespec *ts)
+{
+	struct timespec now;
+	if (!ts)
+		return 0;
+
+	uint64_t abs_ms = (ts->tv_sec * 1000U) + (ts->tv_nsec / 1000000L);
+
+	tmr_timespec_get(&now, 0);
+	uint64_t now_ms = (now.tv_sec * 1000U) + (now.tv_nsec / 1000000L);
+
+	return (abs_ms > now_ms) ? (uint32_t)(abs_ms - now_ms) : 0;
+}
+
+
+#if _WIN32_WINNT >= 0x0600
 int cnd_init(cnd_t *cnd)
 {
 	if (!cnd)
@@ -235,21 +268,6 @@ int cnd_wait(cnd_t *cnd, mtx_t *mtx)
 }
 
 
-static uint32_t abs2ms(const struct timespec *ts)
-{
-	struct timespec now;
-	if (!ts)
-		return 0;
-
-	uint64_t abs_ms = (ts->tv_sec * 1000U) + (ts->tv_nsec / 1000000L);
-
-	tmr_timespec_get(&now, 0);
-	uint64_t now_ms = (now.tv_sec * 1000U) + (now.tv_nsec / 1000000L);
-
-	return (abs_ms > now_ms) ? (uint32_t)(abs_ms - now_ms) : 0;
-}
-
-
 int cnd_timedwait(cnd_t *cnd, mtx_t *mtx, const struct timespec *abstime)
 {
 	if (!cnd || !mtx || !abstime)
@@ -268,6 +286,111 @@ void cnd_destroy(cnd_t *cnd)
 		return;
 	/* do nothing */
 }
+#else
+/* Windows before Vista: a waiter counts itself in, lets go of the mutex
+   and waits for the semaphore; a signal releases it once for one waiter,
+   a broadcast once for each.  A waiter that times out after it was
+   released leaves the semaphore's count for another, which then wakes
+   for nothing (as a condition variable may) */
+int cnd_init(cnd_t *cnd)
+{
+	if (!cnd)
+		return thrd_error;
+
+	cnd->sema = CreateSemaphoreA(NULL, 0, 0x7fffffff, NULL);
+	if (!cnd->sema)
+		return thrd_error;
+	InitializeCriticalSection(&cnd->lock);
+	cnd->waiters = 0;
+
+	return thrd_success;
+}
+
+
+int cnd_signal(cnd_t *cnd)
+{
+	if (!cnd)
+		return thrd_error;
+
+	EnterCriticalSection(&cnd->lock);
+	if (cnd->waiters > 0) {
+		--cnd->waiters;
+		ReleaseSemaphore(cnd->sema, 1, NULL);
+	}
+	LeaveCriticalSection(&cnd->lock);
+
+	return thrd_success;
+}
+
+
+int cnd_broadcast(cnd_t *cnd)
+{
+	if (!cnd)
+		return thrd_error;
+
+	EnterCriticalSection(&cnd->lock);
+	if (cnd->waiters > 0) {
+		ReleaseSemaphore(cnd->sema, cnd->waiters, NULL);
+		cnd->waiters = 0;
+	}
+	LeaveCriticalSection(&cnd->lock);
+
+	return thrd_success;
+}
+
+
+static int cnd_wait_ms(cnd_t *cnd, mtx_t *mtx, DWORD ms)
+{
+	DWORD w;
+
+	EnterCriticalSection(&cnd->lock);
+	++cnd->waiters;
+	LeaveCriticalSection(&cnd->lock);
+
+	LeaveCriticalSection(mtx);
+	w = WaitForSingleObject(cnd->sema, ms);
+	if (w != WAIT_OBJECT_0) {
+		EnterCriticalSection(&cnd->lock);
+		if (cnd->waiters > 0)
+			--cnd->waiters;
+		LeaveCriticalSection(&cnd->lock);
+	}
+	EnterCriticalSection(mtx);
+
+	if (w == WAIT_OBJECT_0)
+		return thrd_success;
+
+	return (w == WAIT_TIMEOUT) ? thrd_timedout : thrd_error;
+}
+
+
+int cnd_wait(cnd_t *cnd, mtx_t *mtx)
+{
+	if (!cnd || !mtx)
+		return thrd_error;
+
+	return cnd_wait_ms(cnd, mtx, INFINITE);
+}
+
+
+int cnd_timedwait(cnd_t *cnd, mtx_t *mtx, const struct timespec *abstime)
+{
+	if (!cnd || !mtx || !abstime)
+		return thrd_error;
+
+	return cnd_wait_ms(cnd, mtx, abs2ms(abstime));
+}
+
+
+void cnd_destroy(cnd_t *cnd)
+{
+	if (!cnd)
+		return;
+
+	CloseHandle(cnd->sema);
+	DeleteCriticalSection(&cnd->lock);
+}
+#endif
 
 
 int mtx_init(mtx_t *mtx, int type)
@@ -299,7 +422,26 @@ int mtx_trylock(mtx_t *mtx)
 	if (!mtx)
 		return thrd_error;
 
+#if _WIN32_WINNT >= 0x0500
 	return TryEnterCriticalSection(mtx) ? thrd_success : thrd_busy;
+#else
+	/* (Windows 9x has no TryEnterCriticalSection: NT's alone) */
+	{
+		typedef BOOL (WINAPI *try_fn)(LPCRITICAL_SECTION);
+		static try_fn fn;
+		static volatile LONG looked;
+
+		if (!looked) {
+			fn = (try_fn)(void *)GetProcAddress(
+				GetModuleHandleA("kernel32.dll"),
+				"TryEnterCriticalSection");
+			InterlockedExchange(&looked, 1);
+		}
+		if (!fn)
+			return thrd_error;
+		return fn(mtx) ? thrd_success : thrd_busy;
+	}
+#endif
 }
 
 

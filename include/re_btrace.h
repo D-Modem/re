@@ -24,7 +24,8 @@ static inline int btrace(struct btrace *bt)
 
 	return 0;
 }
-#elif defined(WIN32)
+#elif defined(WIN32) && _WIN32_WINNT >= 0x0501
+/* (CaptureStackBackTrace(): kernel32's from XP on) */
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

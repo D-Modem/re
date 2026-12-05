@@ -31,10 +31,22 @@ struct thrd_win32 {
 	HANDLE hdl;
 	DWORD id;
 };
+#if _WIN32_WINNT >= 0x0600
 #define ONCE_FLAG_INIT INIT_ONCE_STATIC_INIT
 typedef INIT_ONCE once_flag;
-typedef struct thrd_win32 thrd_t;
 typedef CONDITION_VARIABLE cnd_t;
+#else
+/* (Windows 9x, NT 4, 2000 and XP: no INIT_ONCE and no condition
+   variables; a flag, and a semaphore with a count of the waiters) */
+#define ONCE_FLAG_INIT {0}
+typedef struct { volatile LONG state; } once_flag;
+typedef struct {
+	CRITICAL_SECTION lock;
+	HANDLE sema;
+	LONG waiters;
+} cnd_t;
+#endif
+typedef struct thrd_win32 thrd_t;
 typedef CRITICAL_SECTION mtx_t;
 typedef DWORD tss_t;
 

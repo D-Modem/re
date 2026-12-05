@@ -272,8 +272,15 @@ int tmr_timespec_get(struct timespec *tp, uint64_t offset)
 	if (!tp)
 		return EINVAL;
 
-#if defined(WIN32) && !defined(__MINGW32__)
-	err = (timespec_get(tp, TIME_UTC) == TIME_UTC) ? 0 : EINVAL;
+#if defined(WIN32)
+	/* (the system's clock: every C library and Windows version has
+	   it, not timespec_get() or clock_gettime()) */
+	{
+		uint64_t us = tmr_jiffies_rt_usec();
+		tp->tv_sec  = (time_t)(us / 1000000u);
+		tp->tv_nsec = (long)(us % 1000000u) * 1000;
+		err = 0;
+	}
 #else
 	err = (clock_gettime(CLOCK_REALTIME, tp) == 0) ? 0 : errno;
 #endif

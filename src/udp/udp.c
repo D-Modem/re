@@ -27,7 +27,11 @@
 #include <re_main.h>
 #include <re_sa.h>
 #include <re_udp.h>
-#ifdef WIN32
+/* (qWAVE's QoS: Windows Vista and later) */
+#if defined(WIN32) && _WIN32_WINNT >= 0x0600
+#define RE_QOS2 1
+#endif
+#ifdef RE_QOS2
 #ifndef HAVE_QOS_FLOWID
 typedef UINT32 QOS_FLOWID;
 #endif
@@ -41,7 +45,7 @@ typedef UINT32 *PQOS_FLOWID;
 #ifndef QOS_NON_ADAPTIVE_FLOW
 #define QOS_NON_ADAPTIVE_FLOW 0x00000002
 #endif
-#endif /*WIN32*/
+#endif /*RE_QOS2*/
 
 #define DEBUG_MODULE "udp"
 #define DEBUG_LEVEL 5
@@ -76,7 +80,7 @@ struct udp_sock {
 	bool conn;           /**< Connected socket flag       */
 	size_t rxsz;         /**< Maximum receive chunk size  */
 	size_t rx_presz;     /**< Preallocated rx buffer size */
-#ifdef WIN32
+#ifdef RE_QOS2
 	HANDLE qos;          /**< QOS subsystem handle        */
 	QOS_FLOWID qos_id;   /**< QOS flow id                 */
 #endif
@@ -132,7 +136,7 @@ static void udp_destructor(void *data)
 
 	mem_deref(us->lock);
 
-#ifdef WIN32
+#ifdef RE_QOS2
 	if (us->qos && us->qos_id)
 		(void)QOSRemoveSocketFromFlow(us->qos, 0, us->qos_id, 0);
 	if (us->qos)
@@ -627,7 +631,7 @@ int udp_settos(struct udp_sock *us, uint8_t tos)
 	int err = 0;
 	int v = tos;
 	struct sa sa;
-#ifdef WIN32
+#ifdef RE_QOS2
 	QOS_VERSION qos_version = { 1 , 0 };
 	QOS_TRAFFIC_TYPE qos_type = QOSTrafficTypeBestEffort;
 	if (tos >= 32) /* >= DSCP_CS1 */
@@ -644,7 +648,7 @@ int udp_settos(struct udp_sock *us, uint8_t tos)
 	if (!us)
 		return EINVAL;
 
-#ifdef WIN32
+#ifdef RE_QOS2
 	err = QOSCreateHandle(&qos_version, &us->qos);
 	if (!err)
 		return GetLastError();
