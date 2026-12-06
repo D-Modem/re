@@ -39,6 +39,9 @@ struct sip_request {
 	size_t sortkey;
 	enum sip_transp tp;
 	bool tp_selected;
+	bool tcp_for_size;
+	bool udp_only;
+	struct sa dst;
 	bool stateful;
 	bool canceled;
 	bool provrecv;
@@ -47,7 +50,13 @@ struct sip_request {
 };
 
 
+/* RFC 3261 18.1.1: the largest request that goes over UDP when the
+   path MTU is not known */
+#define SIP_UDP_MAX 1300
+
 static int  request_next(struct sip_request *req);
+static int  request(struct sip_request *req, enum sip_transp tp,
+		    const struct sa *dst);
 static bool rr_append_handler(struct dnsrr *rr, void *arg);
 static void srv_handler(int err, const struct dnshdr *hdr, struct list *ansl,
 			struct list *authl, struct list *addl, void *arg);
@@ -148,6 +157,17 @@ static void response_handler(int err, const struct sip_msg *msg, void *arg)
 
 	req->ct = NULL;
 
+	/* RFC 3261 18.1.1: TCP for the size of the request, and the
+	   connection refused or reset: the request again over UDP */
+	if (!req->canceled && req->tcp_for_size &&
+	    (err == ECONNREFUSED || err == ECONNRESET)) {
+		req->tcp_for_size = false;
+		req->udp_only = true;
+		req->tp = SIP_TRANSP_UDP;
+		if (!request(req, SIP_TRANSP_UDP, &req->dst))
+			return;
+	}
+
 	if (!req->canceled && (err || (msg && msg->scode == 503)) &&
 	    (req->addrl.head || req->srvl.head)) {
 
@@ -198,6 +218,13 @@ static int connect_handler(struct sa *src, const struct sa *dst,
 
 	mb->pos = 0;
 
+	/* RFC 3261 18.1.1: over 1300 octets and the path MTU not known:
+	   TCP, if we have it (request() sends it again) */
+	if (req->tp == SIP_TRANSP_UDP && !req->udp_only &&
+	    mbuf_get_left(mb) > SIP_UDP_MAX &&
+	    sip_transp_supported(req->sip, SIP_TRANSP_TCP, sa_af(dst)))
+		err = EMSGSIZE;
+
 out:
 	if (err)
 		mbuf_reset(mb);
@@ -232,6 +259,7 @@ static int request(struct sip_request *req, enum sip_transp tp,
 			goto out;
 	}
 
+	req->dst = *dst;
 	if (!req->stateful) {
 		err = sip_send_conn(req->sip, NULL, tp, dst, req->host, mb,
 				    connect_handler, req);
@@ -241,6 +269,13 @@ static int request(struct sip_request *req, enum sip_transp tp,
 					 req->branch, req->host, mb,
 					 connect_handler, response_handler,
 					 req);
+	}
+	/* (too large for UDP: TCP, the top Via with it) */
+	if (err == EMSGSIZE && tp == SIP_TRANSP_UDP) {
+		req->tp = SIP_TRANSP_TCP;
+		req->tcp_for_size = true;
+		mem_deref(mb);
+		return request(req, SIP_TRANSP_TCP, dst);
 	}
 	if (err)
 		goto out;
